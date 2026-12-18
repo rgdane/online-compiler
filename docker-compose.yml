@@ -1,0 +1,74 @@
+﻿name: bajapro-compiler
+
+services:
+  compiler-db:
+    image: mysql:8.4
+    container_name: bajapro-compiler-db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      MYSQL_DATABASE: ${DB_NAME:-bajapro_compiler}
+      MYSQL_USER: ${DB_USER:-bajapro}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-bajapro}
+    volumes:
+      - compiler_db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - bajapro
+
+  compiler:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: bajapro-compiler
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-False}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,compiler}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?DJANGO_SECRET_KEY wajib di-set}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000}
+      DB_ENGINE: django.db.backends.mysql
+      DB_NAME: ${DB_NAME:-bajapro_compiler}
+      DB_USER: ${DB_USER:-bajapro}
+      DB_PASSWORD: ${DB_PASSWORD:-bajapro}
+      DB_HOST: ${DB_HOST:-compiler-db}
+      DB_PORT: ${DB_PORT:-3306}
+      USE_GEMINI: ${USE_GEMINI:-true}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.1:latest}
+      HF_HOME: /cache/hf
+      TRANSFORMERS_CACHE: /cache/hf
+      HF_HUB_CACHE: /cache/hf/hub
+      SENTENCE_TRANSFORMERS_HOME: /cache/hf
+      NLTK_DATA: /usr/share/nltk_data
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      # Persist file JUnit / hasil compile yang ditulis ke java_files
+      - ./java_files:/app/java_files
+      # Persist cache model HF (~1.15GB) agar tidak download ulang
+      - hf_cache:/cache/hf
+    depends_on:
+      compiler-db:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - bajapro
+
+networks:
+  bajapro:
+    external: true
+    name: bajapro
+
+volumes:
+  compiler_db_data:
+  hf_cache:
