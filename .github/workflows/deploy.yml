@@ -43,11 +43,24 @@ jobs:
           command_timeout: 60m
           script: |
             set -euo pipefail
-            cd "${{ secrets.DEPLOY_PATH }}/online-compiler"
+            REPO_DIR="${{ secrets.DEPLOY_PATH }}/online-compiler"
+            REMOTE="git@github.com:rgdane/online-compiler.git"
 
-            echo "==> Pull latest (origin/main)"
+            echo "==> Pastikan repo ada di $REPO_DIR"
+            mkdir -p "$REPO_DIR"
+            cd "$REPO_DIR"
+            if [ ! -d .git ]; then
+              git init
+            fi
+            if ! git remote get-url origin >/dev/null 2>&1; then
+              git remote add origin "$REMOTE"
+            else
+              git remote set-url origin "$REMOTE"
+            fi
+
+            echo "==> Pull main"
             git fetch origin main
-            git reset --hard origin/main
+            git checkout -f -B main origin/main
 
             echo "==> Ensure shared docker network"
             docker network inspect bajapro >/dev/null 2>&1 || docker network create bajapro
