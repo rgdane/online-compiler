@@ -28,8 +28,28 @@ jobs:
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     steps:
       - name: Deploy via SSH (jump host)
+        env:
+          DJANGO_SECRET_KEY: ${{ secrets.DJANGO_SECRET_KEY }}
+          DJANGO_DEBUG: ${{ secrets.DJANGO_DEBUG }}
+          DJANGO_ALLOWED_HOSTS: ${{ secrets.DJANGO_ALLOWED_HOSTS }}
+          CORS_ALLOW_ALL_ORIGINS: ${{ secrets.CORS_ALLOW_ALL_ORIGINS }}
+          CORS_ALLOWED_ORIGINS: ${{ secrets.CORS_ALLOWED_ORIGINS }}
+          MYSQL_ROOT_PASSWORD: ${{ secrets.MYSQL_ROOT_PASSWORD }}
+          DB_NAME: ${{ secrets.DB_NAME }}
+          DB_USER: ${{ secrets.DB_USER }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_PORT: ${{ secrets.DB_PORT }}
+          USE_GEMINI: ${{ secrets.USE_GEMINI }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ secrets.GEMINI_MODEL }}
+          GEMINI_TEMPERATURE: ${{ secrets.GEMINI_TEMPERATURE }}
+          OLLAMA_BASE_URL: ${{ secrets.OLLAMA_BASE_URL }}
+          OLLAMA_MODEL: ${{ secrets.OLLAMA_MODEL }}
+          OLLAMA_TEMPERATURE: ${{ secrets.OLLAMA_TEMPERATURE }}
         uses: appleboy/ssh-action@v1.2.2
         with:
+          envs: DJANGO_SECRET_KEY,DJANGO_DEBUG,DJANGO_ALLOWED_HOSTS,CORS_ALLOW_ALL_ORIGINS,CORS_ALLOWED_ORIGINS,MYSQL_ROOT_PASSWORD,DB_NAME,DB_USER,DB_PASSWORD,DB_HOST,DB_PORT,USE_GEMINI,GEMINI_API_KEY,GEMINI_MODEL,GEMINI_TEMPERATURE,OLLAMA_BASE_URL,OLLAMA_MODEL,OLLAMA_TEMPERATURE
           # Target (server dalam) — diakses lewat bastion
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
@@ -61,6 +81,40 @@ jobs:
             echo "==> Pull main"
             git fetch origin main
             git checkout -f -B main origin/main
+
+            echo "==> Tulis .env dari GitHub Secrets"
+            umask 077
+            {
+              printf 'DJANGO_SECRET_KEY=%s\n' "$DJANGO_SECRET_KEY"
+              printf 'DJANGO_DEBUG=%s\n' "$DJANGO_DEBUG"
+              printf 'DJANGO_ALLOWED_HOSTS=%s\n' "$DJANGO_ALLOWED_HOSTS"
+              printf 'CORS_ALLOW_ALL_ORIGINS=%s\n' "$CORS_ALLOW_ALL_ORIGINS"
+              printf 'CORS_ALLOWED_ORIGINS=%s\n' "$CORS_ALLOWED_ORIGINS"
+              printf 'MYSQL_ROOT_PASSWORD=%s\n' "$MYSQL_ROOT_PASSWORD"
+              printf 'DB_NAME=%s\n' "$DB_NAME"
+              printf 'DB_USER=%s\n' "$DB_USER"
+              printf 'DB_PASSWORD=%s\n' "$DB_PASSWORD"
+              printf 'DB_HOST=%s\n' "$DB_HOST"
+              printf 'DB_PORT=%s\n' "$DB_PORT"
+              printf 'USE_GEMINI=%s\n' "$USE_GEMINI"
+              printf 'GEMINI_API_KEY=%s\n' "$GEMINI_API_KEY"
+              printf 'GEMINI_MODEL=%s\n' "$GEMINI_MODEL"
+              printf 'GEMINI_TEMPERATURE=%s\n' "$GEMINI_TEMPERATURE"
+              printf 'OLLAMA_BASE_URL=%s\n' "$OLLAMA_BASE_URL"
+              printf 'OLLAMA_MODEL=%s\n' "$OLLAMA_MODEL"
+              printf 'OLLAMA_TEMPERATURE=%s\n' "$OLLAMA_TEMPERATURE"
+            } > .env.tmp
+            mv .env.tmp .env
+
+            echo "==> Pastikan model Ollama tersedia"
+            if curl -fsS --max-time 10 "${OLLAMA_BASE_URL}/api/tags" | grep -Fq "\"name\":\"${OLLAMA_MODEL}\""; then
+              echo "Model ${OLLAMA_MODEL} sudah ada, skip pull"
+            else
+              echo "Pull model ${OLLAMA_MODEL}"
+              curl -fsS -X POST "${OLLAMA_BASE_URL}/api/pull" \
+                -H 'Content-Type: application/json' \
+                -d "{\"name\":\"${OLLAMA_MODEL}\"}"
+            fi
 
             echo "==> Ensure shared docker network"
             docker network inspect bajapro >/dev/null 2>&1 || docker network create bajapro
