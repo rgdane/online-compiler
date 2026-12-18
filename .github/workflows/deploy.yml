@@ -73,7 +73,7 @@ jobs:
 
             echo "==> Container status"
             docker compose ps
-            docker ps --filter "name=bajapro-compiler" --filter "status=running" --format '{{.Names}}' | grep -q "bajapro-compiler"
+            docker ps --filter "name=bajapro-compiler-v3" --filter "status=running" --format '{{.Names}}' | grep -q "bajapro-compiler-v3"
 
             echo "==> Cleanup dangling images"
             docker image prune -f
