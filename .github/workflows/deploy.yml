@@ -40,11 +40,10 @@ jobs:
           proxy_username: ${{ secrets.SSH_PROXY_USER }}
           proxy_password: ${{ secrets.SSH_PROXY_PASSWORD }}
           proxy_port: ${{ secrets.SSH_PROXY_PORT || 22 }}
-          script_stop: true
           command_timeout: 60m
           script: |
             set -euo pipefail
-            cd "${{ secrets.DEPLOY_PATH }}"
+            cd "${{ secrets.DEPLOY_PATH }}/online-compiler"
 
             echo "==> Pull latest (origin/main)"
             git fetch origin main
