@@ -50,7 +50,7 @@ services:
       SENTENCE_TRANSFORMERS_HOME: /cache/hf
       NLTK_DATA: /usr/share/nltk_data
     ports:
-      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:8003:8000"
     volumes:
       # Persist file JUnit / hasil compile yang ditulis ke java_files
       - ./java_files:/app/java_files
